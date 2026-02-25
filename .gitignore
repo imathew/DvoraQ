@@ -1,0 +1,4 @@
+target/
+dist/
+.vscode/
+.github/copilot-instructions.md
