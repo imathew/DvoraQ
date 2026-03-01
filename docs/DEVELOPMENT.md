@@ -98,6 +98,8 @@ After launching DvoraQ:
    - With Alt or Win held, keys pass through unchanged.
 5. Quit from tray menu removes icon and exits process.
 6. Optional: test elevated apps by running DvoraQ as administrator.
+7. Lock/unlock with `Win+L` and confirm remapping still works in already-open apps.
+8. Optional: run with `--features internal-logs` and confirm session change reset logs are emitted.
 
 ## Embedded Manifest Verification
 
@@ -119,6 +121,7 @@ Expected output contains:
 
 - `main` delegates to `app::run`, which wires module boundaries and owns lifecycle.
 - DvoraQ uses a message-only window (`HWND_MESSAGE`) for tray callbacks and message-loop ownership.
+- The message window also receives session change notifications used to recover from secure-desktop input-state desync.
 - Keyboard remapping runs in a low-level hook (`WH_KEYBOARD_LL`) and injects remapped key events with `SendInput`.
 
 ### Hook hot path
@@ -128,6 +131,7 @@ Expected output contains:
 - Runtime toggle/modifier state stays in a single atomic bitmask (`AtomicU8`) to minimize hot-path loads.
 - Remapped key-down tracking uses a compact atomic bitset (`[AtomicU64; 4]`) for keyup consistency handling.
 - Modifier state (`Ctrl`, `Alt`, `Win`) is tracked from hook events instead of async key-state APIs.
+- Session change handlers clear modifier flags and flush tracked remapped-down keys on lock to repair swallowed key-up edge cases.
 - Core remap-decision logic is covered by unit tests to validate toggle/modifier edge transitions.
 
 ### Synthetic input handling

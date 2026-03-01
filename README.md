@@ -5,6 +5,7 @@ A native Windows tray application that remaps QWERTY key positions to Dvorak out
 Built in Rust as a lightweight, dependency-free replacement for AutoHotkey scripts.
 
 ## LLMs
+
 Please note that this was built with the assistance of LLMs, including documentation. I don't know rust, and was curious to see how it could be used for this use case. It works very well for me but I cannot speak to its correctness.
 
 ## Background
@@ -27,6 +28,7 @@ DvoraQ uses a low-level keyboard hook (`WH_KEYBOARD_LL`) to intercept keystrokes
 
 - Remaps QWERTY keys to Dvorak at the virtual-key level
 - Preserves QWERTY shortcuts when Ctrl, Alt, or Win modifiers are held
+- Recovers automatically from lock/unlock and other secure-desktop transitions that can desync modifier state
 - System tray integration with:
   - Left-click to toggle remapping on/off
   - Right-click menu for toggle and quit
@@ -63,12 +65,14 @@ DvoraQ uses a low-level keyboard hook (`WH_KEYBOARD_LL`) to intercept keystrokes
   - Quit
 
 Icon states:
+
 - Active: bright white keyboard icon
 - Inactive: semi-transparent white keyboard icon (blends with taskbar color)
 
 ### Keyboard shortcuts
 
 All standard QWERTY shortcuts work when Ctrl, Alt, or Win is held:
+
 - `Ctrl+C`, `Ctrl+V`, `Ctrl+Z`, etc. use QWERTY positions
 - `Alt+Tab`, `Win+E`, etc. use QWERTY positions
 - Normal typing without modifiers produces Dvorak output
@@ -86,7 +90,7 @@ To start DvoraQ at login:
 Keys not listed are unchanged.
 
 | QWERTY key | Dvorak output |
-|---|---|
+| --- | --- |
 | `-` | `[` |
 | `=` | `]` |
 | `q` | `'` |
@@ -123,20 +127,30 @@ Keys not listed are unchanged.
 
 ## Troubleshooting
 
-**No tray icon appears**
+### No tray icon appears
+
 - Check if process is running: `Get-Process dvoraq`
 - Relaunch the app
 
-**Remapping not working in elevated apps**
+### Remapping not working in elevated apps
+
 - Close DvoraQ, then right-click `dvoraq.exe` and select "Run as administrator"
 
-**Shortcuts remap unexpectedly**
+### Shortcuts remap unexpectedly
+
 - Verify Ctrl/Alt/Win is physically held before pressing the key
 
-**Hook stops after crash or forced close**
+### Hook stops after crash or forced close
+
 - Relaunch `dvoraq.exe`
 
-**Collect debug logs for issue reports (optional)**
+### Remapping stops after lock/unlock or UAC transition
+
+- Use the latest build; DvoraQ now clears stale modifier state on session change events
+- If behavior still reproduces, relaunch and capture internal logs for diagnosis
+
+### Collect debug logs for issue reports (optional)
+
 - Run with internal logs enabled: `cargo run --release --features internal-logs`
 - Capture `OutputDebugString` output with a tool such as DebugView
 - Include relevant `[DvoraQ]` lines when filing a bug report

@@ -40,6 +40,15 @@ pub fn set_modifier_flag(bit: u8, is_down: bool) {
     }
 }
 
+#[cfg(test)]
+fn clear_modifiers_in_flags(flags: u8) -> u8 {
+    flags & !MOD_MASK
+}
+
+pub fn clear_modifier_flags() {
+    let _ = STATE_FLAGS.fetch_and(!MOD_MASK, Ordering::Relaxed);
+}
+
 fn remapped_down_index(vk: u32) -> Option<(usize, u64)> {
     if vk > 0xFF {
         return None;
@@ -100,4 +109,23 @@ pub fn set_taskbar_created_msg(msg: u32) {
 
 pub fn taskbar_created_msg() -> u32 {
     TASKBAR_CREATED_MSG.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FLAG_ALT, FLAG_CTRL, FLAG_ENABLED, FLAG_WIN, clear_modifiers_in_flags};
+
+    #[test]
+    fn clear_modifiers_preserves_enabled_bit() {
+        let flags = FLAG_ENABLED | FLAG_CTRL | FLAG_ALT | FLAG_WIN;
+        let cleared = clear_modifiers_in_flags(flags);
+        assert_eq!(cleared & FLAG_ENABLED, FLAG_ENABLED);
+    }
+
+    #[test]
+    fn clear_modifiers_removes_all_modifier_bits() {
+        let flags = FLAG_CTRL | FLAG_ALT | FLAG_WIN;
+        let cleared = clear_modifiers_in_flags(flags);
+        assert_eq!(cleared, 0);
+    }
 }

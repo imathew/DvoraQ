@@ -9,9 +9,10 @@ use crate::log;
 use crate::state::{set_active_icon, set_inactive_icon, set_taskbar_created_msg};
 use crate::tray::{add_tray_icon, wnd_proc};
 use crate::win32::{
-    HandleGuard, HookGuard, IconGuard, TrayIconGuard, acquire_single_instance_mutex,
-    create_icon_active, create_icon_inactive, create_message_window, install_keyboard_hook,
-    module_instance, register_taskbar_created_message, register_window_class,
+    HandleGuard, HookGuard, IconGuard, SessionNotificationGuard, TrayIconGuard,
+    acquire_single_instance_mutex, create_icon_active, create_icon_inactive, create_message_window,
+    install_keyboard_hook, module_instance, register_session_notification,
+    register_taskbar_created_message, register_window_class,
 };
 
 pub fn run() -> AppResult<()> {
@@ -35,6 +36,15 @@ pub fn run() -> AppResult<()> {
     // Install the message-only window and keyboard hook.
     register_window_class(instance, wnd_proc)?;
     let hwnd = create_message_window(instance)?;
+    let _session_notification_guard = match register_session_notification(hwnd) {
+        Ok(()) => Some(SessionNotificationGuard(hwnd)),
+        Err(error) => {
+            log::internal(&format!(
+                "session notification registration failed; continuing without it: {error:?}"
+            ));
+            None
+        }
+    };
 
     let hook = install_keyboard_hook(instance, hook_proc)?;
     let _hook_guard = HookGuard(hook);

@@ -10,7 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DefWindowProcW, DestroyMenu, DestroyWindow, GetCursorPos, HICON,
     KillTimer, MF_SEPARATOR, MF_STRING, PostQuitMessage, SetForegroundWindow, SetTimer,
     TPM_RIGHTBUTTON, TrackPopupMenu, WM_COMMAND, WM_DESTROY, WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
-    WM_USER,
+    WM_USER, WM_WTSSESSION_CHANGE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -18,8 +18,8 @@ use crate::error::{AppError, AppResult};
 use crate::hook::flush_all_remapped_down;
 use crate::log;
 use crate::state::{
-    active_icon, current_tray_icon, inactive_icon, is_remapping_enabled, taskbar_created_msg,
-    toggle_remapping_state,
+    active_icon, clear_modifier_flags, current_tray_icon, inactive_icon, is_remapping_enabled,
+    taskbar_created_msg, toggle_remapping_state,
 };
 
 pub const WM_TRAY_ICON: u32 = WM_USER + 1;
@@ -28,6 +28,10 @@ const IDM_TOGGLE: usize = 1001;
 const IDM_QUIT: usize = 1002;
 const TRAY_RESTORE_TIMER_ID: usize = 0xD0;
 const TRAY_RETRY_DELAYS_MS: [u32; 3] = [0, 100, 250];
+const WTS_CONSOLE_CONNECT_EVENT: u32 = 0x1;
+const WTS_REMOTE_CONNECT_EVENT: u32 = 0x3;
+const WTS_SESSION_LOCK_EVENT: u32 = 0x7;
+const WTS_SESSION_UNLOCK_EVENT: u32 = 0x8;
 
 static TRAY_RESTORE_ATTEMPT: AtomicU32 = AtomicU32::new(0);
 
@@ -200,6 +204,27 @@ unsafe fn begin_restore_cycle(hwnd: HWND) {
     unsafe { schedule_restore_attempt(hwnd) };
 }
 
+fn should_flush_after_session_change(event: u32) -> bool {
+    event == WTS_SESSION_LOCK_EVENT
+}
+
+fn should_clear_after_session_change(event: u32) -> bool {
+    event == WTS_SESSION_LOCK_EVENT
+        || event == WTS_SESSION_UNLOCK_EVENT
+        || event == WTS_CONSOLE_CONNECT_EVENT
+        || event == WTS_REMOTE_CONNECT_EVENT
+}
+
+fn session_event_name(event: u32) -> &'static str {
+    match event {
+        WTS_SESSION_LOCK_EVENT => "WTS_SESSION_LOCK",
+        WTS_SESSION_UNLOCK_EVENT => "WTS_SESSION_UNLOCK",
+        WTS_CONSOLE_CONNECT_EVENT => "WTS_CONSOLE_CONNECT",
+        WTS_REMOTE_CONNECT_EVENT => "WTS_REMOTE_CONNECT",
+        _ => "OTHER",
+    }
+}
+
 pub(crate) unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     msg: u32,
@@ -240,6 +265,23 @@ pub(crate) unsafe extern "system" fn wnd_proc(
                 unsafe { run_restore_attempt(hwnd) };
             }
         }
+        WM_WTSSESSION_CHANGE => {
+            let event = w.0 as u32;
+            if should_flush_after_session_change(event) {
+                flush_all_remapped_down();
+                log::internal(&format!(
+                    "session change: {} -> flushed remapped key state",
+                    session_event_name(event)
+                ));
+            }
+            if should_clear_after_session_change(event) {
+                clear_modifier_flags();
+                log::internal(&format!(
+                    "session change: {} -> cleared modifier flags",
+                    session_event_name(event)
+                ));
+            }
+        }
         WM_DESTROY => {
             let _ = unsafe { KillTimer(Some(hwnd), TRAY_RESTORE_TIMER_ID) };
             unsafe { remove_tray_icon(hwnd) };
@@ -252,7 +294,11 @@ pub(crate) unsafe extern "system" fn wnd_proc(
 
 #[cfg(test)]
 mod tests {
-    use super::restore_delay_for_attempt;
+    use super::{
+        WTS_CONSOLE_CONNECT_EVENT, WTS_REMOTE_CONNECT_EVENT, WTS_SESSION_LOCK_EVENT,
+        WTS_SESSION_UNLOCK_EVENT, restore_delay_for_attempt, session_event_name,
+        should_clear_after_session_change, should_flush_after_session_change,
+    };
 
     #[test]
     fn restore_delay_sequence_matches_expected_backoff() {
@@ -265,5 +311,46 @@ mod tests {
     fn restore_delay_is_none_after_last_attempt() {
         assert_eq!(restore_delay_for_attempt(3), None);
         assert_eq!(restore_delay_for_attempt(100), None);
+    }
+
+    #[test]
+    fn clear_after_unlock_and_connect_events() {
+        assert!(should_clear_after_session_change(WTS_SESSION_LOCK_EVENT));
+        assert!(should_clear_after_session_change(WTS_SESSION_UNLOCK_EVENT));
+        assert!(should_clear_after_session_change(WTS_CONSOLE_CONNECT_EVENT));
+        assert!(should_clear_after_session_change(WTS_REMOTE_CONNECT_EVENT));
+        assert!(!should_clear_after_session_change(0xFFFF_FFFF));
+    }
+
+    #[test]
+    fn flush_only_on_lock_event() {
+        assert!(should_flush_after_session_change(WTS_SESSION_LOCK_EVENT));
+        assert!(!should_flush_after_session_change(WTS_SESSION_UNLOCK_EVENT));
+        assert!(!should_flush_after_session_change(
+            WTS_CONSOLE_CONNECT_EVENT
+        ));
+        assert!(!should_flush_after_session_change(WTS_REMOTE_CONNECT_EVENT));
+        assert!(!should_flush_after_session_change(0xFFFF_FFFF));
+    }
+
+    #[test]
+    fn session_event_names_are_stable() {
+        assert_eq!(
+            session_event_name(WTS_SESSION_LOCK_EVENT),
+            "WTS_SESSION_LOCK"
+        );
+        assert_eq!(
+            session_event_name(WTS_SESSION_UNLOCK_EVENT),
+            "WTS_SESSION_UNLOCK"
+        );
+        assert_eq!(
+            session_event_name(WTS_CONSOLE_CONNECT_EVENT),
+            "WTS_CONSOLE_CONNECT"
+        );
+        assert_eq!(
+            session_event_name(WTS_REMOTE_CONNECT_EVENT),
+            "WTS_REMOTE_CONNECT"
+        );
+        assert_eq!(session_event_name(123456), "OTHER");
     }
 }

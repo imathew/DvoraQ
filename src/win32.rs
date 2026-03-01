@@ -5,6 +5,9 @@ use windows::Win32::Foundation::{
     WPARAM,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::RemoteDesktop::{
+    NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
+};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
@@ -46,6 +49,16 @@ impl Drop for HookGuard {
     fn drop(&mut self) {
         unsafe {
             let _ = UnhookWindowsHookEx(self.0);
+        }
+    }
+}
+
+pub struct SessionNotificationGuard(pub HWND);
+
+impl Drop for SessionNotificationGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = WTSUnRegisterSessionNotification(self.0);
         }
     }
 }
@@ -146,6 +159,11 @@ pub fn create_message_window(instance: HINSTANCE) -> AppResult<HWND> {
         )
     }
     .map_err(|err| AppError::win32("failed to create message window", err))
+}
+
+pub fn register_session_notification(hwnd: HWND) -> AppResult<()> {
+    unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) }
+        .map_err(|err| AppError::win32("failed to register session notification", err))
 }
 
 pub fn register_taskbar_created_message() -> AppResult<u32> {
