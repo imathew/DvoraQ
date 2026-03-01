@@ -32,5 +32,8 @@ jobs:
       - name: Cargo test
         run: cargo test --all-targets
 
+      - name: Cargo test (internal-logs)
+        run: cargo test --all-targets --features internal-logs
+
       - name: Cargo build release
         run: cargo build --release

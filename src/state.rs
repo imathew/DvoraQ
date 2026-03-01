@@ -19,14 +19,19 @@ static ICON_ACTIVE: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static ICON_INACTIVE: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 static TASKBAR_CREATED_MSG: AtomicU32 = AtomicU32::new(0);
 
+#[must_use]
 pub fn state_flags() -> u8 {
     STATE_FLAGS.load(Ordering::Relaxed)
 }
 
+#[must_use]
 pub fn is_remapping_enabled() -> bool {
     (state_flags() & FLAG_ENABLED) != 0
 }
 
+/// Toggles remapping state.
+///
+/// Returns `true` when remapping is enabled after the toggle.
 pub fn toggle_remapping_state() -> bool {
     let previous = STATE_FLAGS.fetch_xor(FLAG_ENABLED, Ordering::Relaxed);
     (previous & FLAG_ENABLED) == 0
@@ -66,6 +71,7 @@ pub fn set_remapped_down(vk: u32, is_down: bool) {
     }
 }
 
+#[must_use]
 pub fn is_remapped_down(vk: u32) -> bool {
     let Some((word_index, bit_mask)) = remapped_down_index(vk) else {
         return false;
@@ -74,6 +80,7 @@ pub fn is_remapped_down(vk: u32) -> bool {
     (REMAPPED_DOWN[word_index].load(Ordering::Relaxed) & bit_mask) != 0
 }
 
+#[must_use]
 pub fn all_remapped_up() -> bool {
     REMAPPED_DOWN
         .iter()
@@ -88,14 +95,17 @@ pub fn set_inactive_icon(icon: HICON) {
     ICON_INACTIVE.store(icon.0, Ordering::Relaxed);
 }
 
+#[must_use]
 pub fn active_icon() -> HICON {
     HICON(ICON_ACTIVE.load(Ordering::Relaxed))
 }
 
+#[must_use]
 pub fn inactive_icon() -> HICON {
     HICON(ICON_INACTIVE.load(Ordering::Relaxed))
 }
 
+#[must_use]
 pub fn current_tray_icon() -> HICON {
     if is_remapping_enabled() {
         active_icon()
@@ -108,6 +118,7 @@ pub fn set_taskbar_created_msg(msg: u32) {
     TASKBAR_CREATED_MSG.store(msg, Ordering::Relaxed);
 }
 
+#[must_use]
 pub fn taskbar_created_msg() -> u32 {
     TASKBAR_CREATED_MSG.load(Ordering::Relaxed)
 }

@@ -59,6 +59,14 @@ jobs:
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Preflight tests
+        run: cargo test --all-targets --features internal-logs
+
+      - name: Preflight clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Build release binary
         run: cargo build --release

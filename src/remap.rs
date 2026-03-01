@@ -90,6 +90,7 @@ const fn build_remap_table() -> [u8; 256] {
 
 pub const REMAP_TABLE: [u8; 256] = build_remap_table();
 
+#[must_use]
 pub fn remap(vk: u32) -> Option<u32> {
     if vk > 0xFF {
         return None;
@@ -98,6 +99,7 @@ pub fn remap(vk: u32) -> Option<u32> {
     remap_u8(vk as u8).map(u32::from)
 }
 
+#[must_use]
 pub fn remap_u8(vk: u8) -> Option<u8> {
     let mapped = REMAP_TABLE[vk as usize];
     (mapped != NO_MAP).then_some(mapped)
@@ -125,5 +127,16 @@ mod tests {
     fn remap_table_has_expected_cardinality() {
         let mapped = REMAP_TABLE.iter().filter(|vk| **vk != NO_MAP).count();
         assert_eq!(mapped, 33);
+    }
+
+    #[test]
+    fn remap_table_outputs_are_injective() {
+        let mut seen = [false; 256];
+
+        for mapped in REMAP_TABLE.iter().copied().filter(|vk| *vk != NO_MAP) {
+            let slot = &mut seen[mapped as usize];
+            assert!(!*slot, "duplicate mapped output vk={mapped}");
+            *slot = true;
+        }
     }
 }

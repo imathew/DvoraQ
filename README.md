@@ -34,7 +34,7 @@ DvoraQ uses a low-level keyboard hook (`WH_KEYBOARD_LL`) to intercept keystrokes
   - Right-click menu for toggle and quit
   - Visual state indicator (bright white when active, semi-transparent when inactive)
 - Single native binary with no runtime dependencies
-- Small footprint (currently ~240KB release binary on x64)
+- Small footprint (about 240KB release binary on x64 as of v0.1.0)
 
 ## Quick Start
 
@@ -84,6 +84,8 @@ To start DvoraQ at login:
 1. Press `Win+R`
 2. Type `shell:startup` and press Enter
 3. Create a shortcut to `dvoraq.exe` in that folder
+
+**Note for elevated usage**: Startup-folder shortcuts run non-elevated. If you need DvoraQ to work in elevated (UAC) windows at login, use Task Scheduler with **Run with highest privileges**.
 
 ## Remapping table
 
@@ -143,6 +145,11 @@ Keys not listed are unchanged.
 ### Hook stops after crash or forced close
 
 - Relaunch `dvoraq.exe`
+
+### Remapping stops while app is still running
+
+- Windows can silently remove a low-level keyboard hook in rare timeout cases
+- Relaunch `dvoraq.exe` to restore hook registration
 
 ### Remapping stops after lock/unlock or UAC transition
 

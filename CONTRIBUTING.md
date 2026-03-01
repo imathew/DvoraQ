@@ -5,7 +5,7 @@
 Requirements:
 
 - Windows 10 or 11
-- Rust toolchain (`cargo`, `rustc`)
+- Rust toolchain (`cargo`, `rustc`) 1.85+ (Edition 2024)
 - MSVC target toolchain
 
 Build and run:
@@ -25,6 +25,7 @@ Before opening a PR, run:
 cargo fmt --all -- --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-targets
+cargo test --all-targets --features internal-logs
 cargo build --release
 ```
 
