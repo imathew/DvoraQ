@@ -128,14 +128,9 @@ pub fn register_window_class(
     };
     let atom = unsafe { RegisterClassW(&window_class) };
     if atom == 0 {
-        let error_code = unsafe { GetLastError().0 };
-        log::internal(&format!(
-            "register_window_class failed: GetLastError={error_code}"
-        ));
-        return Err(AppError::win32_code(
-            "failed to register window class",
-            error_code,
-        ));
+        let error = windows::core::Error::from_win32();
+        log::internal(&format!("register_window_class failed: {error}"));
+        return Err(AppError::win32("failed to register window class", error));
     }
     Ok(())
 }
@@ -169,13 +164,11 @@ pub fn register_session_notification(hwnd: HWND) -> AppResult<()> {
 pub fn register_taskbar_created_message() -> AppResult<u32> {
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
     if taskbar_created == 0 {
-        let error_code = unsafe { GetLastError().0 };
-        log::internal(&format!(
-            "register TaskbarCreated message failed: GetLastError={error_code}"
-        ));
-        return Err(AppError::win32_code(
+        let error = windows::core::Error::from_win32();
+        log::internal(&format!("register TaskbarCreated message failed: {error}"));
+        return Err(AppError::win32(
             "failed to register TaskbarCreated message",
-            error_code,
+            error,
         ));
     }
     Ok(taskbar_created)

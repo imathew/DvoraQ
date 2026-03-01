@@ -1,43 +1,43 @@
 // number row
-pub const VK_MINUS: u32 = 0xBD;
-pub const VK_EQUALS: u32 = 0xBB;
+const VK_MINUS: u32 = 0xBD;
+const VK_EQUALS: u32 = 0xBB;
 
 // top letter row
-pub const VK_Q: u32 = 0x51;
-pub const VK_W: u32 = 0x57;
-pub const VK_E: u32 = 0x45;
-pub const VK_R: u32 = 0x52;
-pub const VK_T: u32 = 0x54;
-pub const VK_Y: u32 = 0x59;
-pub const VK_U: u32 = 0x55;
-pub const VK_I: u32 = 0x49;
-pub const VK_O: u32 = 0x4F;
-pub const VK_P: u32 = 0x50;
-pub const VK_BRACKETLEFT: u32 = 0xDB;
-pub const VK_BRACKETRIGHT: u32 = 0xDD;
+const VK_Q: u32 = 0x51;
+const VK_W: u32 = 0x57;
+const VK_E: u32 = 0x45;
+const VK_R: u32 = 0x52;
+const VK_T: u32 = 0x54;
+const VK_Y: u32 = 0x59;
+const VK_U: u32 = 0x55;
+const VK_I: u32 = 0x49;
+const VK_O: u32 = 0x4F;
+const VK_P: u32 = 0x50;
+const VK_BRACKETLEFT: u32 = 0xDB;
+const VK_BRACKETRIGHT: u32 = 0xDD;
 
 // middle letter row
-pub const VK_S: u32 = 0x53;
-pub const VK_D: u32 = 0x44;
-pub const VK_F: u32 = 0x46;
-pub const VK_G: u32 = 0x47;
-pub const VK_H: u32 = 0x48;
-pub const VK_J: u32 = 0x4A;
-pub const VK_K: u32 = 0x4B;
-pub const VK_L: u32 = 0x4C;
-pub const VK_SEMICOLON: u32 = 0xBA;
-pub const VK_APOSTROPHE: u32 = 0xDE;
+const VK_S: u32 = 0x53;
+const VK_D: u32 = 0x44;
+const VK_F: u32 = 0x46;
+const VK_G: u32 = 0x47;
+const VK_H: u32 = 0x48;
+const VK_J: u32 = 0x4A;
+const VK_K: u32 = 0x4B;
+const VK_L: u32 = 0x4C;
+const VK_SEMICOLON: u32 = 0xBA;
+const VK_APOSTROPHE: u32 = 0xDE;
 
 // bottom letter row
-pub const VK_Z: u32 = 0x5A;
-pub const VK_X: u32 = 0x58;
-pub const VK_C: u32 = 0x43;
-pub const VK_V: u32 = 0x56;
-pub const VK_B: u32 = 0x42;
-pub const VK_N: u32 = 0x4E;
-pub const VK_COMMA: u32 = 0xBC;
-pub const VK_PERIOD: u32 = 0xBE;
-pub const VK_SLASH: u32 = 0xBF;
+const VK_Z: u32 = 0x5A;
+const VK_X: u32 = 0x58;
+const VK_C: u32 = 0x43;
+const VK_V: u32 = 0x56;
+const VK_B: u32 = 0x42;
+const VK_N: u32 = 0x4E;
+const VK_COMMA: u32 = 0xBC;
+const VK_PERIOD: u32 = 0xBE;
+const VK_SLASH: u32 = 0xBF;
 
 const NO_MAP: u8 = 0;
 
@@ -95,12 +95,12 @@ pub fn remap(vk: u32) -> Option<u32> {
         return None;
     }
 
-    remap_u8(vk as u8)
+    remap_u8(vk as u8).map(u32::from)
 }
 
-pub fn remap_u8(vk: u8) -> Option<u32> {
+pub fn remap_u8(vk: u8) -> Option<u8> {
     let mapped = REMAP_TABLE[vk as usize];
-    (mapped != NO_MAP).then_some(mapped as u32)
+    (mapped != NO_MAP).then_some(mapped)
 }
 
 #[cfg(test)]

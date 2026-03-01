@@ -1,6 +1,6 @@
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VK_LCONTROL, VK_LMENU, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RWIN,
+    VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, KBDLLHOOKSTRUCT, KBDLLHOOKSTRUCT_FLAGS, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
@@ -24,6 +24,19 @@ enum RemapDecision {
     PassThrough,
 }
 
+fn modifier_flag_for_vk(vk: u32) -> Option<u8> {
+    if vk == VK_LCONTROL.0 as u32 || vk == VK_RCONTROL.0 as u32 || vk == VK_CONTROL.0 as u32 {
+        return Some(FLAG_CTRL);
+    }
+    if vk == VK_LMENU.0 as u32 || vk == VK_RMENU.0 as u32 || vk == VK_MENU.0 as u32 {
+        return Some(FLAG_ALT);
+    }
+    if vk == VK_LWIN.0 as u32 || vk == VK_RWIN.0 as u32 {
+        return Some(FLAG_WIN);
+    }
+    None
+}
+
 fn decide_remap_action(
     should_remap_now: bool,
     is_up: bool,
@@ -44,6 +57,10 @@ fn decide_remap_action(
 pub(crate) fn flush_all_remapped_down() {
     // If remapping is toggled off while keys are held, synthesize key-up for
     // any remapped key still tracked as down to avoid stuck-key behavior.
+    if crate::state::all_remapped_up() {
+        return;
+    }
+
     for source_vk in 0u32..=0xFF {
         if !is_remapped_down(source_vk) {
             continue;
@@ -87,33 +104,29 @@ pub(crate) unsafe extern "system" fn hook_proc(
     }
 
     if is_down || is_up {
-        match kb.vkCode {
-            v if v == VK_LCONTROL.0 as u32 || v == VK_RCONTROL.0 as u32 => {
-                set_modifier_flag(FLAG_CTRL, is_down);
-                return unsafe { CallNextHookEx(None, code, w_param, l_param) };
-            }
-            v if v == VK_LMENU.0 as u32 || v == VK_RMENU.0 as u32 => {
-                set_modifier_flag(FLAG_ALT, is_down);
-                return unsafe { CallNextHookEx(None, code, w_param, l_param) };
-            }
-            v if v == VK_LWIN.0 as u32 || v == VK_RWIN.0 as u32 => {
-                set_modifier_flag(FLAG_WIN, is_down);
-                return unsafe { CallNextHookEx(None, code, w_param, l_param) };
-            }
-            _ => {}
+        if let Some(modifier_flag) = modifier_flag_for_vk(kb.vkCode) {
+            set_modifier_flag(modifier_flag, is_down);
+            return unsafe { CallNextHookEx(None, code, w_param, l_param) };
+        }
+        if kb.vkCode == VK_SHIFT.0 as u32 {
+            // Shift intentionally does not suppress remapping; pass through.
+            return unsafe { CallNextHookEx(None, code, w_param, l_param) };
         }
 
         if let Some(new_vk) = remap_u8(kb.vkCode as u8) {
             // Preserve key up/down symmetry across toggles/modifier transitions.
             let had_remapped_down = is_remapped_down(kb.vkCode);
             let state = state_flags();
+            // Ctrl/Alt/Win disable remapping for shortcut compatibility.
+            // Shift is intentionally excluded so shifted typing still maps.
             let should_remap_now = (state & FLAG_ENABLED) != 0 && (state & MOD_MASK) == 0;
-            let send_succeeded = should_remap_now && send_synthetic_key_event(new_vk, is_up);
+            let new_vk_u32 = new_vk as u32;
+            let send_succeeded = should_remap_now && send_synthetic_key_event(new_vk_u32, is_up);
 
             if should_remap_now && !send_succeeded {
                 log::internal(&format!(
                     "SendInput failed for mapped vk={} source={} is_up={}",
-                    new_vk, kb.vkCode, is_up
+                    new_vk_u32, kb.vkCode, is_up
                 ));
             }
 
@@ -138,7 +151,13 @@ pub(crate) unsafe extern "system" fn hook_proc(
 
 #[cfg(test)]
 mod tests {
-    use super::{RemapDecision, decide_remap_action};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RMENU, VK_RWIN,
+        VK_SHIFT,
+    };
+
+    use super::{RemapDecision, decide_remap_action, modifier_flag_for_vk};
+    use crate::state::{FLAG_ALT, FLAG_CTRL, FLAG_WIN};
 
     #[test]
     fn sends_mapped_when_enabled_and_send_succeeds() {
@@ -162,5 +181,25 @@ mod tests {
     fn passes_through_when_send_fails_on_key_down() {
         let decision = decide_remap_action(true, false, false, false);
         assert_eq!(decision, RemapDecision::PassThrough);
+    }
+
+    #[test]
+    fn modifier_mapping_includes_left_right_and_generic_ctrl_alt_win() {
+        assert_eq!(modifier_flag_for_vk(VK_LCONTROL.0 as u32), Some(FLAG_CTRL));
+        assert_eq!(modifier_flag_for_vk(VK_RCONTROL.0 as u32), Some(FLAG_CTRL));
+        assert_eq!(modifier_flag_for_vk(VK_CONTROL.0 as u32), Some(FLAG_CTRL));
+
+        assert_eq!(modifier_flag_for_vk(VK_LMENU.0 as u32), Some(FLAG_ALT));
+        assert_eq!(modifier_flag_for_vk(VK_RMENU.0 as u32), Some(FLAG_ALT));
+        assert_eq!(modifier_flag_for_vk(VK_MENU.0 as u32), Some(FLAG_ALT));
+
+        assert_eq!(modifier_flag_for_vk(VK_LWIN.0 as u32), Some(FLAG_WIN));
+        assert_eq!(modifier_flag_for_vk(VK_RWIN.0 as u32), Some(FLAG_WIN));
+    }
+
+    #[test]
+    fn modifier_mapping_excludes_shift_and_non_modifiers() {
+        assert_eq!(modifier_flag_for_vk(VK_SHIFT.0 as u32), None);
+        assert_eq!(modifier_flag_for_vk(0x41), None);
     }
 }

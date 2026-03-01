@@ -1,4 +1,3 @@
-use windows::Win32::Foundation::GetLastError;
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, MSG, TranslateMessage,
 };
@@ -61,11 +60,9 @@ pub fn run() -> AppResult<()> {
         if message_result == -1 {
             // If the loop fails, ensure no remapped key remains logically held down.
             flush_all_remapped_down();
-            let error_code = unsafe { GetLastError().0 };
-            log::internal(&format!(
-                "message loop failed with GetLastError={error_code}"
-            ));
-            return Err(AppError::win32_code("message loop failed", error_code));
+            let error = windows::core::Error::from_win32();
+            log::internal(&format!("message loop failed: {error}"));
+            return Err(AppError::win32("message loop failed", error));
         }
         if message_result == 0 {
             break;

@@ -40,11 +40,6 @@ pub fn set_modifier_flag(bit: u8, is_down: bool) {
     }
 }
 
-#[cfg(test)]
-fn clear_modifiers_in_flags(flags: u8) -> u8 {
-    flags & !MOD_MASK
-}
-
 pub fn clear_modifier_flags() {
     let _ = STATE_FLAGS.fetch_and(!MOD_MASK, Ordering::Relaxed);
 }
@@ -77,6 +72,12 @@ pub fn is_remapped_down(vk: u32) -> bool {
     };
 
     (REMAPPED_DOWN[word_index].load(Ordering::Relaxed) & bit_mask) != 0
+}
+
+pub fn all_remapped_up() -> bool {
+    REMAPPED_DOWN
+        .iter()
+        .all(|word| word.load(Ordering::Relaxed) == 0)
 }
 
 pub fn set_active_icon(icon: HICON) {
@@ -113,7 +114,11 @@ pub fn taskbar_created_msg() -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{FLAG_ALT, FLAG_CTRL, FLAG_ENABLED, FLAG_WIN, clear_modifiers_in_flags};
+    use super::{FLAG_ALT, FLAG_CTRL, FLAG_ENABLED, FLAG_WIN, MOD_MASK};
+
+    fn clear_modifiers_in_flags(flags: u8) -> u8 {
+        flags & !MOD_MASK
+    }
 
     #[test]
     fn clear_modifiers_preserves_enabled_bit() {

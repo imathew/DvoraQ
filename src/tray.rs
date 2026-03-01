@@ -1,7 +1,7 @@
 use std::mem::size_of;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use windows::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
     Shell_NotifyIconW,
@@ -71,9 +71,9 @@ pub(crate) unsafe fn add_tray_icon(hwnd: HWND, icon: HICON) -> AppResult<()> {
     let data = unsafe { make_tray_data(hwnd, icon) };
     let added = unsafe { Shell_NotifyIconW(NIM_ADD, &data) };
     if !added.as_bool() {
-        let error_code = unsafe { GetLastError().0 };
-        log::internal(&format!("add_tray_icon failed: GetLastError={error_code}"));
-        return Err(AppError::win32_code("failed to add tray icon", error_code));
+        let error = windows::core::Error::from_win32();
+        log::internal(&format!("add_tray_icon failed: {error}"));
+        return Err(AppError::win32("failed to add tray icon", error));
     }
 
     Ok(())
@@ -86,14 +86,9 @@ pub(crate) unsafe fn update_tray_icon(hwnd: HWND, icon: HICON) -> AppResult<()> 
     let data = unsafe { make_tray_data(hwnd, icon) };
     let updated = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
     if !updated.as_bool() {
-        let error_code = unsafe { GetLastError().0 };
-        log::internal(&format!(
-            "update_tray_icon failed: GetLastError={error_code}"
-        ));
-        return Err(AppError::win32_code(
-            "failed to update tray icon",
-            error_code,
-        ));
+        let error = windows::core::Error::from_win32();
+        log::internal(&format!("update_tray_icon failed: {error}"));
+        return Err(AppError::win32("failed to update tray icon", error));
     }
 
     Ok(())
@@ -267,18 +262,19 @@ pub(crate) unsafe extern "system" fn wnd_proc(
         }
         WM_WTSSESSION_CHANGE => {
             let event = w.0 as u32;
+            let event_name = session_event_name(event);
             if should_flush_after_session_change(event) {
                 flush_all_remapped_down();
                 log::internal(&format!(
                     "session change: {} -> flushed remapped key state",
-                    session_event_name(event)
+                    event_name
                 ));
             }
             if should_clear_after_session_change(event) {
                 clear_modifier_flags();
                 log::internal(&format!(
                     "session change: {} -> cleared modifier flags",
-                    session_event_name(event)
+                    event_name
                 ));
             }
         }
