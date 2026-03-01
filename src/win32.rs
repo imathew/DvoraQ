@@ -10,8 +10,8 @@ use windows::Win32::System::RemoteDesktop::{
 };
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-    VIRTUAL_KEY,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
+    MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyIcon, HHOOK, HICON, HMENU, HWND_MESSAGE, IMAGE_ICON, LR_DEFAULTSIZE,
@@ -202,13 +202,15 @@ pub fn send_synthetic_key_event(vk: u32, key_up: bool) -> bool {
     } else {
         KEYBD_EVENT_FLAGS(0)
     };
+    // Best-effort scan code: 0 means no mapping available and preserves prior behavior.
+    let scan_code = unsafe { MapVirtualKeyW(vk, MAPVK_VK_TO_VSC) } as u16;
 
     let input = INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT {
                 wVk: VIRTUAL_KEY(vk as u16),
-                wScan: 0,
+                wScan: scan_code,
                 dwFlags: flags,
                 time: 0,
                 dwExtraInfo: 0,

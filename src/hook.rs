@@ -136,6 +136,14 @@ pub(crate) unsafe extern "system" fn hook_proc(
                     return LRESULT(1);
                 }
                 RemapDecision::ConsumeKeyUp => {
+                    // If this key was previously remapped-down, emit mapped key-up even when
+                    // remapping is currently suppressed (for example, modifier pressed mid-hold).
+                    if !send_synthetic_key_event(new_vk_u32, true) {
+                        log::internal(&format!(
+                            "SendInput failed for consumed mapped key-up vk={} source={}",
+                            new_vk_u32, kb.vkCode
+                        ));
+                    }
                     set_remapped_down(kb.vkCode, false);
                     return LRESULT(1);
                 }
